@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Procedural Animation Generator</title>
+  <meta name="viewport" content="width=-width, initial-scale=1.0" />
+  <title>AI Procedural Animation Generator</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; background: #090d16; color: #f1f5f9; margin: 0; padding: 14px; }
@@ -11,29 +11,32 @@
     h3 { margin: 0 0 12px 0; font-size: 18px; }
     .controls { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input, button { padding: 12px; border-radius: 8px; border: 1px solid #334155; font-size: 14px; }
-    input { background: #1e293b; color: white; width: 100%; }
-    button { background: #2563eb; color: white; border: none; font-weight: 600; flex: 1; min-width: 105px; cursor: pointer; }
+    input, select, button { padding: 12px; border-radius: 8px; border: 1px solid #334155; font-size: 14px; }
+    input, select { background: #1e293b; color: white; width: 100%; }
+    button { background: #2563eb; color: white; border: none; font-weight: 600; flex: 1; min-width: 100px; cursor: pointer; }
     button:active { opacity: 0.85; }
     button.secondary { background: #334155; }
     button.export { background: #059669; }
     .canvas-wrap { width: 100%; aspect-ratio: 16 / 9; border: 2px solid #334155; border-radius: 10px; overflow: hidden; background: #0f172a; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
-    .status { margin-top: 8px; font-size: 13px; color: #94a3b8; }
+    .status { margin-top: 8px; font-size: 13px; color: #94a3b8; word-break: break-word; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h3>Procedural Animation Generator</h3>
+    <h3>AI Procedural Animation Generator</h3>
     <div class="controls">
-      <input id="apiKey" type="password" placeholder="Paste Free Gemini API Key (saved locally on your phone)" onchange="saveKey()" />
-      <input id="promptInput" type="text" value="How photosynthesis works inside a leaf" placeholder="Ask for any diagram, cycle, or mechanism..." />
       <div class="row">
-        <button onclick="generateAnimation()">Generate AI</button>
-        <button class="secondary" onclick="loadDemo('extinguisher')">Extinguisher</button>
-        <button class="secondary" onclick="loadDemo('atom')">Atom</button>
+        <input id="apiKey" type="password" placeholder="Paste Free Gemini API Key" onchange="saveKey()" style="flex: 2;" />
+        <select id="modelSelect" style="flex: 1;">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (Fast)</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro (Smart)</option>
+          <option value="gemma-3-27b-it">gemma-3-27b (Backup)</option>
+        </select>
       </div>
+      <input id="promptInput" type="text" placeholder="Type any topic (e.g. How a solar panel works, Water cycle, Heart blood flow)..." />
       <div class="row">
+        <button onclick="generateAnimation()">Generate Animation</button>
         <button class="secondary" onclick="sendCommand('replay')">Replay</button>
         <button class="export" onclick="sendCommand('export')">Download Video</button>
       </div>
@@ -42,10 +45,9 @@
     <div class="canvas-wrap">
       <iframe id="sandbox" sandbox="allow-scripts allow-downloads"></iframe>
     </div>
-    <div class="status" id="status">Ready. Tap a demo or enter a free Gemini API key.</div>
+    <div class="status" id="status">Enter your free Gemini API key and type any topic to generate an animation.</div>
   </div>
 
-  <!-- Built-in Procedural Graphics Engine -->
   <script id="engine-code" type="text/plain">
     class AnimEngine {
       constructor(canvas) {
@@ -114,7 +116,7 @@
       drawText(text, x, y, size = 16, color = '#f8fafc') {
         const ctx = this.ctx;
         ctx.fillStyle = color;
-        ctx.font = `600 ${size}px system-ui, sans-serif`;
+        ctx.font = '600 ' + size + 'px system-ui, sans-serif';
         ctx.fillText(text, x, y);
       }
       drawFlow(x1, y1, x2, y2, color = '#38bdf8', count = 6, speed = 1.5) {
@@ -136,7 +138,7 @@
         const lines = [];
         let line = '';
         for (const w of words) {
-          const test = line ? `${line} ${w}` : w;
+          const test = line ? line + ' ' + w : w;
           if (ctx.measureText(test).width > maxWidth) { lines.push(line); line = w; }
           else { line = test; }
         }
@@ -173,187 +175,123 @@
   </script>
 
   <script>
-    // Auto-load saved API key on mobile
     window.addEventListener('DOMContentLoaded', () => {
       const saved = localStorage.getItem('gemini_api_key');
       if (saved) document.getElementById('apiKey').value = saved;
+      runInSandbox('eng.drawCallback = () => { eng.clear(); eng.drawText("Ready. Enter a prompt above and tap Generate Animation.", 230, 270, 18, "#94a3b8"); };');
     });
 
     function saveKey() {
       localStorage.setItem('gemini_api_key', document.getElementById('apiKey').value.trim());
     }
 
-    const SYSTEM_PROMPT = `
-You are a procedural 2D animator. Output ONLY raw JavaScript code (no markdown backticks, no comments).
-You have an instance \`eng\` of AnimEngine on a 960x540 canvas.
-Set \`eng.duration = 12;\` and define \`eng.drawCallback = (t) => { ... }\`.
-Call \`eng.clear();\` first. Available methods:
-- eng.drawCircle(x, y, r, fill, stroke, lineWidth)
-- eng.drawRect(x, y, w, h, fill, stroke, radius)
-- eng.drawLine(x1, y1, x2, y2, color, width, dashed)
-- eng.drawArrow(x1, y1, x2, y2, color, width)
-- eng.drawText(text, x, y, size, color)
-- eng.drawFlow(x1, y1, x2, y2, color, count, speed)
-- eng.callout(targetX, targetY, "Clear sentence explaining this step.", startSec, endSec, "left" | "right")
-Add 3 to 4 sequential sentence callouts timed between 0 and 12 seconds.
-`;
+    const SYSTEM_PROMPT = [
+      "You are a procedural 2D animator. Output ONLY raw JavaScript code (no markdown backticks, no explanations).",
+      "You have an instance eng of AnimEngine on a 960x540 canvas.",
+      "Set eng.duration = 12; and define eng.drawCallback = (t) => { ... }.",
+      "Call eng.clear(); first. Available methods:",
+      "- eng.drawCircle(x, y, r, fill, stroke, lineWidth)",
+      "- eng.drawRect(x, y, w, h, fill, stroke, radius)",
+      "- eng.drawLine(x1, y1, x2, y2, color, width, dashed)",
+      "- eng.drawArrow(x1, y1, x2, y2, color, width)",
+      "- eng.drawText(text, x, y, size, color)",
+      "- eng.drawFlow(x1, y1, x2, y2, color, count, speed)",
+      "- eng.callout(targetX, targetY, 'Clear sentence explaining this step.', startSec, endSec, 'left' or 'right')",
+      "Add 3 to 4 sequential sentence callouts timed between 0 and 12 seconds."
+    ].join("\n");
 
-    const DEMOS = {
-      extinguisher: `
-        eng.duration = 12;
-        eng.drawCallback = (t) => {
-          eng.clear();
-          eng.drawRect(360, 180, 140, 290, '#dc2626', '#fca5a5', 24);
-          eng.drawRect(375, 230, 110, 225, '#991b1b', null, 12);
-          eng.drawRect(410, 195, 40, 75, '#38bdf8', '#bae6fd', 6);
-          eng.drawRect(424, 270, 12, 180, '#e2e8f0', null, 2);
-          const squeeze = t > 2 ? Math.min(12, (t - 2) * 15) : 0;
-          eng.drawRect(405, 145, 50, 35, '#94a3b8', null, 4);
-          eng.drawLine(455, 150, 520, 130 + squeeze, '#cbd5e1', 6);
-          eng.drawLine(405, 160, 280, 260, '#334155', 10);
-          eng.drawRect(255, 252, 35, 16, '#64748b', null, 4);
-          if (t >= 2.5) eng.drawFlow(430, 270, 430, 340, '#38bdf8', 4, 2);
-          if (t >= 5) {
-            eng.drawFlow(430, 445, 430, 165, '#f8fafc', 7, 2.5);
-            eng.drawFlow(405, 160, 275, 260, '#f8fafc', 5, 2.5);
-          }
-          if (t >= 8) eng.drawFlow(255, 260, 110, 290, '#e0f2fe', 10, 3.5);
-          eng.callout(490, 140, "1. Pressing the lever punctures the high-pressure CO2 cartridge.", 0.5, 4.0, "right");
-          eng.callout(430, 240, "2. Released gas expands downward, pressurizing the tank.", 3.5, 7.0, "right");
-          eng.callout(430, 360, "3. Pressure forces the liquid chemical up the siphon tube.", 6.5, 9.8, "right");
-eng.callout(255, 260, "4. The agent sprays from the nozzle to smother the fire.", 9.2, 12.0, "left");
-};
-, atom: 
-eng.duration = 12;
-eng.drawCallback = (t) => {
-eng.clear();
-const cx = 480, cy = 270;
-eng.drawCircle(cx, cy, 95, null, '#334155', 2);
-eng.drawCircle(cx, cy, 175, null, '#334155', 2);
-const pulse = Math.sin(t * 4) * 2;
-eng.drawCircle(cx - 10, cy - 6, 14 + pulse, '#ef4444', '#fca5a5', 1);
-eng.drawCircle(cx + 10, cy + 6, 14 + pulse, '#ef4444', '#fca5a5', 1);
-eng.drawCircle(cx + 8, cy - 10, 14, '#64748b', '#cbd5e1', 1);
-eng.drawCircle(cx - 8, cy + 10, 14, '#64748b', '#cbd5e1', 1);
-for (let i = 0; i < 2; i++) {
-const angle = t * 2.2 + i * Math.PI;
-eng.drawCircle(cx + Math.cos(angle) * 95, cy + Math.sin(angle) * 95, 7, '#38bdf8', '#e0f2fe', 2);
-}
-let vx = cx + 175, vy = cy;
-for (let i = 0; i < 4; i++) {
-const angle = -t * 1.4 + (i * Math.PI) / 2;
-const ex = cx + Math.cos(angle) * 175;
-const ey = cy + Math.sin(angle) * 175;
-if (i === 0) { vx = ex; vy = ey; }
-eng.drawCircle(ex, ey, 8, '#a855f7', '#f3e8ff', 2);
-}
-eng.callout(cx, cy, "1. The dense nucleus holds protons and neutrons.", 0.5, 4.5, "left");
-eng.callout(cx + 95, cy, "2. Inner shells hold up to two tightly bound electrons.", 4.2, 8.2, "right");
-eng.callout(vx, vy, "3. Outer valence electrons govern chemical bonding.", 8.0, 12.0, "right");
-};
-`
-};
     function runInSandbox(userScript) {
-const engineCode = document.getElementById('engine-code').textContent;
-const iframe = document.getElementById('sandbox');
-iframe.srcdoc = `
+      const engineCode = document.getElementById('engine-code').textContent;
+      const iframe = document.getElementById('sandbox');
+      const sOpen = '<' + 'script>';
+      const sClose = '<' + '/script>';
 
+      const doc = [
+        '<!DOCTYPE html><html><body style="margin:0;overflow:hidden;background:#0f172a;display:flex;justify-content:center;align-items:center;height:100vh;">',
+        '<canvas id="c" width="960" height="540" style="width:100%;height:100%;object-fit:contain;"></canvas>',
+        sOpen,
+        engineCode,
+        'const canvas = document.getElementById("c");',
+        'const eng = new AnimEngine(canvas);',
+        'let startTime = performance.now();',
+        'let recorder = null;',
+        'let chunks = [];',
+        'try {', userScript, '} catch (err) { parent.postMessage({ type: "error", msg: "Script error: " + err.message }, "*"); }',
+        'function loop(now) {',
+        '  const elapsed = (now - startTime) / 1000;',
+        '  eng.time = elapsed % eng.duration;',
+        '  if (eng.drawCallback) eng.drawCallback(eng.time);',
+        '  if (recorder && elapsed >= eng.duration) { recorder.stop(); recorder = null; }',
+        '  requestAnimationFrame(loop);',
+        '}',
+        'requestAnimationFrame(loop);',
+        'window.addEventListener("message", (e) => {',
+        '  if (e.data === "replay") { startTime = performance.now(); }',
+        '  else if (e.data === "export") {',
+        '    if (!window.MediaRecorder) { parent.postMessage({ type: "error", msg: "Recording requires Chrome or Safari." }, "*"); return; }',
+        '    startTime = performance.now(); chunks = [];',
+        '    const stream = canvas.captureStream(30);',
+        '    recorder = new MediaRecorder(stream);',
+        '    recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };',
+        '    recorder.onstop = () => {',
+        '      const blob = new Blob(chunks, { type: "video/webm" });',
+        '      const a = document.createElement("a");',
+        '      a.href = URL.createObjectURL(blob);',
+        '      a.download = "animation.webm";',
+        '      a.click();',
+        '      parent.postMessage({ type: "status", msg: "Video saved to Downloads!" }, "*");',
+        '    };',
+        '    recorder.start();',
+        '    parent.postMessage({ type: "status", msg: "Recording 12s video... keep tab open." }, "*");',
+        '  }',
+        '});',
+        sClose,
+        '</body></html>'
+      ].join('\n');
+      iframe.srcdoc = doc;
+    }
 
+    function sendCommand(cmd) {
+      document.getElementById('sandbox').contentWindow.postMessage(cmd, '*');
+    }
 
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type) document.getElementById('status').textContent = e.data.msg;
+    });
 
-${engineCode}
-const canvas = document.getElementById('c');
-const eng = new AnimEngine(canvas);
-let startTime = performance.now();
-let recorder = null;
-let chunks = [];
-try {
-${userScript}
-} catch (err) {
-parent.postMessage({ type: 'error', msg: 'Script error: ' + err.message }, '*');
-}
-function loop(now) {
-const elapsed = (now - startTime) / 1000;
-eng.time = elapsed % eng.duration;
-if (eng.drawCallback) eng.drawCallback(eng.time);
-if (recorder && elapsed >= eng.duration) {
-recorder.stop();
-recorder = null;
-}
-requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
-window.addEventListener('message', (e) => {
-if (e.data === 'replay') {
-startTime = performance.now();
-} else if (e.data === 'export') {
-if (!window.MediaRecorder) {
-parent.postMessage({ type: 'error', msg: 'Video recording requires Chrome or Safari.' }, '');
-return;
-}
-startTime = performance.now();
-chunks = [];
-const stream = canvas.captureStream(30);
-recorder = new MediaRecorder(stream);
-recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
-recorder.onstop = () => {
-const blob = new Blob(chunks, { type: 'video/webm' });
-const a = document.createElement('a');
-a.href = URL.createObjectURL(blob);
-a.download = 'animation.webm';
-a.click();
-parent.postMessage({ type: 'status', msg: 'Video saved to Downloads!' }, '');
-};
-recorder.start();
-parent.postMessage({ type: 'status', msg: 'Recording 12s video... keep tab open.' }, '*');
-}
-});
-</script>
-
-`;
-}
-function loadDemo(name) {
-document.getElementById('status').textContent = Running: ${name};
-runInSandbox(DEMOS[name]);
-}
-function sendCommand(cmd) {
-document.getElementById('sandbox').contentWindow.postMessage(cmd, '*');
-  }
-  function loadDemo(name) {
-document.getElementById('status').textContent = Running: ${name};
-runInSandbox(DEMOS[name]);
-}
-function sendCommand(cmd) {
-document.getElementById('sandbox').contentWindow.postMessage(cmd, '*');
-}
-window.addEventListener('message', (e) => {
-if (e.data && e.data.type) document.getElementById('status').textContent = e.data.msg;
-});
-async function generateAnimation() {
-const key = document.getElementById('apiKey').value.trim();
-const prompt = document.getElementById('promptInput').value.trim();
-if (!key) {
-alert("Paste a free Gemini API key from google.com, or tap Extinguisher / Atom demo buttons!");
-return;
-}
-saveKey();
-document.getElementById('status').textContent = "Generating animation code via Gemini...";
-try {
-const res = await fetch(https://googleapis.com{key}, {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({
-contents: [{ parts: [{ text: ${SYSTEM_PROMPT}\n\nCreate an animated diagram explaining: ${prompt} }] }]
-})
-});
-  const data = await res.json();
-if (data.error) throw new Error(data.error.message);
-let code = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-code = code.replace(/javascript|js|```/g, '').trim();
-document.getElementById('status').textContent = "Animation generated!";
-runInSandbox(code);
-} catch (err) {
-document.getElementById('status').textContent = "Error: " + err.message;
-}
-}
-loadDemo('extinguisher');
+    async function generateAnimation() {
+      const key = document.getElementById('apiKey').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      const prompt = document.getElementById('promptInput').value.trim();
+      if (!key) {
+        alert("Please paste your free Gemini API key first!");
+        return;
+      }
+      if (!prompt) {
+        alert("Please enter a topic to animate!");
+        return;
+      }
+      saveKey();
+      document.getElementById('status').textContent = "Generating via " + model + "...";
+      try {
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: SYSTEM_PROMPT + "\n\nCreate an animated diagram explaining: " + prompt }] }]
+          })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+        let code = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0].text) || '';
+        code = code.replace(/```javascript|```js|```/g, '').trim();
+        document.getElementById('status').textContent = "Animation generated!";
+        runInSandbox(code);
+      } catch (err) {
+        document.getElementById('status').textContent = "Error: " + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
