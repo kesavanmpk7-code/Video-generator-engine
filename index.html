@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Procedural Explainer Video Generator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #090d16; color: #f1f5f9; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; }
+    .container { max-width: 960px; width: 100%; }
+    .controls { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    input, button { padding: 10px 14px; border-radius: 8px; border: 1px solid #334155; font-size: 14px; }
+    input { background: #1e293b; color: white; flex: 1; min-width: 240px; }
+    button { background: #2563eb; color: white; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; }
+    button.export { background: #059669; }
+    iframe { width: 960px; height: 540px; border: 2px solid #334155; border-radius: 12px; background: #0f172a; display: block; }
+    .status { margin-top: 10px; font-size: 13px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Procedural Animation Video Generator (Zero-Template)</h2>
+    <div class="controls">
+      <input id="apiKey" type="password" placeholder="Optional: Free Gemini API Key (or test built-in demos below)" />
+      <input id="promptInput" type="text" value="Fire extinguisher working mechanism" placeholder="Describe what to animate..." />
+      <button onclick="generateAnimation()">Generate</button>
+    </div>
+    <div class="controls">
+      <button class="secondary" onclick="loadDemo('extinguisher')">Demo: Fire Extinguisher</button>
+      <button class="secondary" onclick="loadDemo('atom')">Demo: Atom Structure</button>
+      <button class="secondary" onclick="sendCommand('replay')">Replay</button>
+      <button class="export" onclick="sendCommand('export')">Download Video (.webm)</button>
+    </div>
+
+    <!-- Sandboxed iframe isolates AI-generated JS for security -->
+    <iframe id="sandbox" sandbox="allow-scripts allow-downloads"></iframe>
+    <div class="status" id="status">Ready. Click a demo or enter a free Gemini API key to generate custom animations.</div>
+  </div>
+
+  <script>
+    const SYSTEM_PROMPT = `
+You are a procedural 2D technical animator. Output ONLY raw JavaScript code (no markdown backticks, no explanations).
+You have access to an instance \`eng\` of AnimEngine on a 960x540 canvas.
+Set \`eng.duration = 12;\` (total seconds) and define \`eng.drawCallback = (t) => { ... }\`.
+Inside drawCallback(t):
+1. Always call \`eng.clear();\` first.
+2. Draw parts using ONLY:
+   - eng.drawCircle(x, y, r, fill, stroke, lineWidth)
+   - eng.drawRect(x, y, w, h, fill, stroke, radius)
+   - eng.drawLine(x1, y1, x2, y2, color, width, dashed)
+   - eng.drawFlow(x1, y1, x2, y2, color, count, speed)
+3. Add 3 to 4 sequential explanatory sentence callouts using:
+   - eng.callout(targetX, targetY, "Clear explanatory sentence.", startSec, endSec, "left" | "right")
+Ensure coordinates fit cleanly within 960x540 and animate parts smoothly using \`t\` (time in seconds).
+`;
+
+    // Built-in procedural scripts (100% pure code, zero templates)
+    const DEMOS = {
+      extinguisher: `
+        eng.duration = 12;
+        eng.drawCallback = (t) => {
+          eng.clear();
+          // Cylinder body & inner chamber
+          eng.drawRect(360, 180, 140, 290, '#dc2626', '#fca5a5', 24);
+          eng.drawRect(375, 230, 110, 225, '#991b1b', null, 12);
+          // Pressurized CO2 cartridge at top
+          eng.drawRect(410, 195, 40, 75, '#38bdf8', '#bae6fd', 6);
+          // Siphon tube
+          eng.drawRect(424, 270, 12, 180, '#e2e8f0', null, 2);
+          // Valve & animated squeeze handle
+          const squeeze = t > 2 ? Math.min(12, (t - 2) * 15) : 0;
+          eng.drawRect(405, 145, 50, 35, '#94a3b8', null, 4);
+          eng.drawLine(455, 150, 520, 130 + squeeze, '#cbd5e1', 6);
+          // Hose & Nozzle
+          eng.drawLine(405, 160, 280, 260, '#334155', 10);
+          eng.drawRect(255, 252, 35, 16, '#64748b', null, 4);
+
+          // Step-by-step physics flow
+          if (t >= 2.5) {
+            eng.drawFlow(430, 270, 430, 340, '#38bdf8', 4, 2); // Gas pushes down
+          }
+          if (t >= 5) {
+            eng.drawFlow(430, 445, 430, 165, '#f8fafc', 7, 2.5); // Agent rises in siphon
+            eng.drawFlow(405, 160, 275, 260, '#f8fafc', 5, 2.5); // Travels through hose
+          }
+          if (t >= 8) {
+            eng.drawFlow(255, 260, 110, 290, '#e0f2fe', 10, 3.5); // Spray discharge
+          }
+
+          eng.callout(490, 140, "1. Pressing the operating lever punctures the high-pressure CO2 gas cartridge.", 0.5, 4.0, "right");
+          eng.callout(430, 240, "2. Released gas expands downward, pressurizing the main extinguishing tank.", 3.5, 7.0, "right");
+          eng.callout(430, 360, "3. Internal pressure forces the liquid chemical upward through the siphon tube.", 6.5, 9.8, "right");
+          eng.callout(255, 260, "4. The agent exits the nozzle as a fine spray to smother the fire.", 9.2, 12.0, "left");
+        };
+      `,
+      atom: `
+        eng.duration = 12;
+        eng.drawCallback = (t) => {
+          eng.clear();
+          const cx = 480, cy = 270;
+          // Electron shells
+          eng.drawCircle(cx, cy, 95, null, '#334155', 2);
+          eng.drawCircle(cx, cy, 175, null, '#334155', 2);
+
+          // Nucleus (Protons & Neutrons)
+          const pulse = Math.sin(t * 4) * 2;
+          eng.drawCircle(cx - 10, cy - 6, 14 + pulse, '#ef4444', '#fca5a5', 1);
+          eng.drawCircle(cx + 10, cy + 6, 14 + pulse, '#ef4444', '#fca5a5', 1);
+          eng.drawCircle(cx + 8, cy - 10, 14, '#64748b', '#cbd5e1', 1);
+          eng.drawCircle(cx - 8, cy + 10, 14, '#64748b', '#cbd5e1', 1);
+
+          // Inner shell electrons (2)
+          for (let i = 0; i < 2; i++) {
+            const angle = t * 2.2 + i * Math.PI;
+            eng.drawCircle(cx + Math.cos(angle) * 95, cy + Math.sin(angle) * 95, 7, '#38bdf8', '#e0f2fe', 2);
+          }
+
+          // Outer valence shell electrons (4)
+          let valenceX = cx + 175, valenceY = cy;
+          for (let i = 0; i < 4; i++) {
+            const angle = -t * 1.4 + (i * Math.PI) / 2;
+            const ex = cx + Math.cos(angle) * 175;
+            const ey = cy + Math.sin(angle) * 175;
+            if (i === 0) { valenceX = ex; valenceY = ey; }
+            eng.drawCircle(ex, ey, 8, '#a855f7', '#f3e8ff', 2);
+          }
+
+          eng.callout(cx, cy, "1. The dense central nucleus houses positively charged protons and neutral neutrons.", 0.5, 4.5, "left");
+          eng.callout(cx + 95, cy, "2. Inner energy shells hold up to two tightly bound electrons.", 4.2, 8.2, "right");
+          eng.callout(valenceX, valenceY, "3. Outer valence electrons orbit further out and govern chemical bonding.", 8.0, 12.0, "right");
+        };
+      `
+    };
+
+    function runInSandbox(userScript) {
+      const iframe = document.getElementById('sandbox');
+      // Load engine.js inside the isolated iframe and start animation loop
+      const html = `
+        <!DOCTYPE html>
+        <html>
+        <body style="margin:0;overflow:hidden;background:#0f172a;">
+          <canvas id="c" width="960" height="540"></canvas>
+          <script src="${window.location.href.replace('index.html', '')}engine.js"><\/script>
+          <script>
+            const canvas = document.getElementById('c');
+            const eng = new AnimEngine(canvas);
+            let startTime = performance.now();
+            let recorder = null;
+            let chunks = [];
+
+            try {
+              ${userScript}
+            } catch (err) {
+              parent.postMessage({ type: 'error', msg: err.message }, '*');
+            }
+
+            function loop(now) {
+              const elapsed = (now - startTime) / 1000;
+              eng.time = elapsed % eng.duration;
+              if (eng.drawCallback) eng.drawCallback(eng.time);
+
+              if (recorder && elapsed >= eng.duration) {
+                recorder.stop();
+                recorder = null;
+              }
+              requestAnimationFrame(loop);
+            }
+            requestAnimationFrame(loop);
+
+            window.addEventListener('message', (e) => {
+              if (e.data === 'replay') {
+                startTime = performance.now();
+              } else if (e.data === 'export') {
+                startTime = performance.now();
+                chunks = [];
+                const stream = canvas.captureStream(60);
+                recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+                recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+                recorder.onstop = () => {
+                  const blob = new Blob(chunks, { type: 'video/webm' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'procedural-animation.webm';
+                  a.click();
+                  parent.postMessage({ type: 'status', msg: 'Video downloaded!' }, '*');
+                };
+                recorder.start();
+                parent.postMessage({ type: 'status', msg: 'Recording ' + eng.duration + 's video...' }, '*');
+              }
+            });
+          <\/script>
+        </body>
+        </html>
+      `;
+      iframe.srcdoc = html;
+    }
+
+    function loadDemo(name) {
+      document.getElementById('status').textContent = `Running procedural demo: ${name}`;
+      runInSandbox(DEMOS[name]);
+    }
+
+    function sendCommand(cmd) {
+      document.getElementById('sandbox').contentWindow.postMessage(cmd, '*');
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data.type === 'status' || e.data.type === 'error') {
+        document.getElementById('status').textContent = e.data.msg;
+      }
+    });
+
+    async function generateAnimation() {
+      const key = document.getElementById('apiKey').value.trim();
+const prompt = document.getElementById('promptInput').value.trim();
+if (!key) {
+alert("Paste a free Gemini API key from google.com, or click one of the Demo buttons!");
+return;
+}
+document.getElementById('status').textContent = "Generating procedural code via AI...";
+const res = await fetch(https://googleapis.com{key}, {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+contents: [{ parts: [{ text: ${SYSTEM_PROMPT}\n\nCreate an animated diagram explaining: ${prompt} }] }]
+})
+});
+const data = await res.json();
+let code = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+code = code.replace(/javascript|js|```/g, '').trim();
+document.getElementById('status').textContent = "Animation compiled and running.";
+runInSandbox(code);
+}
+// Start with Fire Extinguisher demo on load
+loadDemo('extinguisher');
